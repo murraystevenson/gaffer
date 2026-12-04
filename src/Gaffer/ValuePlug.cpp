@@ -40,6 +40,7 @@
 #include "Gaffer/Action.h"
 #include "Gaffer/ComputeNode.h"
 #include "Gaffer/Context.h"
+#include "Gaffer/Monitor.h"
 #include "Gaffer/Private/IECorePreview/LRUCache.h"
 #include "Gaffer/Process.h"
 
@@ -258,7 +259,7 @@ class ValuePlug::HashProcess : public Process
 
 			const bool forceMonitoring = Process::forceMonitoring( threadState, p, staticType );
 
-			auto acquireHash = [&]( const HashCacheKey &cacheKey ) {
+			auto acquireHash = [&]( const HashCacheKey &cacheKey, bool force, bool *computed = nullptr ) {
 
 				// Before we use this key, check that the dirty count hasn't maxed out
 				if(
@@ -270,7 +271,7 @@ class ValuePlug::HashProcess : public Process
 				}
 
 				// Check for an already-cached value in our thread-local cache, and return it if we have one.
-				if( !forceMonitoring )
+				if( !force )
 				{
 					if( auto result = threadData.cache.getIfCached( cacheKey ) )
 					{
@@ -284,11 +285,15 @@ class ValuePlug::HashProcess : public Process
 				if( cachePolicy == CachePolicy::Default )
 				{
 					result = HashProcess( p, plug, computeNode ).run();
+					if( computed )
+					{
+						*computed = true;
+					}
 				}
 				else
 				{
 					std::optional<IECore::MurmurHash> cachedValue;
-					if( !forceMonitoring )
+					if( !force )
 					{
 						cachedValue = g_cache.getIfCached( cacheKey );
 					}
@@ -299,6 +304,10 @@ class ValuePlug::HashProcess : public Process
 					else
 					{
 						result = Process::acquireCollaborativeResult<HashProcess>( cacheKey, p, plug, computeNode );
+						if( computed )
+						{
+							*computed = true;
+						}
 					}
 				}
 				// Update local cache and return result
@@ -309,14 +318,30 @@ class ValuePlug::HashProcess : public Process
 			const HashCacheKey cacheKey( p, currentContext, p->m_dirtyCount );
 			if( g_hashCacheMode == HashCacheMode::Standard )
 			{
-				return acquireHash( cacheKey );
+				return acquireHash( cacheKey, forceMonitoring );
 			}
 			else if( g_hashCacheMode == HashCacheMode::Checked )
 			{
 				HashCacheKey legacyCacheKey( cacheKey );
 				legacyCacheKey.dirtyCount = g_legacyGlobalDirtyCount + DIRTY_COUNT_RANGE_MAX + 1;
-				const IECore::MurmurHash check = acquireHash( legacyCacheKey );
-				const IECore::MurmurHash result = acquireHash( cacheKey );
+
+				bool computed = false;
+				const IECore::MurmurHash result = acquireHash( cacheKey, forceMonitoring, &computed );
+
+				if( computed )
+				{
+					// No need to check a freshly computed hash.
+					threadData.cache.setIfUncached( legacyCacheKey, result, cacheCostFunction );
+					return result;
+				}
+
+				// Acquire the check value with all monitors disabled, so that
+				// the extra check doesn't show in statistics or history monitoring.
+				IECore::MurmurHash check;
+				{
+					Monitor::Scope noMonitorsScope( Monitor::current(), /* active = */ false );
+					check = acquireHash( legacyCacheKey, /* force = */ false );
+				}
 
 				if( result != check )
 				{
@@ -339,7 +364,7 @@ class ValuePlug::HashProcess : public Process
 				// HashCacheMode::Legacy
 				HashCacheKey legacyCacheKey( cacheKey );
 				legacyCacheKey.dirtyCount = g_legacyGlobalDirtyCount + DIRTY_COUNT_RANGE_MAX + 1;
-				return acquireHash( legacyCacheKey );
+				return acquireHash( legacyCacheKey, forceMonitoring );
 			}
 		}
 
