@@ -159,7 +159,6 @@ ValuePlug::HashCacheMode defaultHashCacheMode()
 		}
 		else if( !strcmp( e, "Checked" ) )
 		{
-			IECore::msg( IECore::Msg::Warning, "Gaffer", "GAFFER_HASHCACHE_MODE is Checked. Performance will be slow.  Use this setting only for debugging, not in production." );
 			return ValuePlug::HashCacheMode::Checked;
 		}
 		else if( !strcmp( e, "Standard" ) )
