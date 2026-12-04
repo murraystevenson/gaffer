@@ -1887,7 +1887,6 @@ void Instancer::hash( const Gaffer::ValuePlug *output, const Gaffer::Context *co
 		inactiveIdsPlug()->hash( h );
 		attributesPlug()->hash( h );
 		attributePrefixPlug()->hash( h );
-		encapsulatePlug()->hash( h );
 
 		seedEnabledPlug()->hash( h );
 		seedVariablePlug()->hash( h );
