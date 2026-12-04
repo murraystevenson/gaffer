@@ -94,7 +94,7 @@ class RampTest( GafferImageTest.ImageTestCase ) :
 
 		self.assertEqual(
 			c.affects( c["format"]["pixelAspect"] ),
-			[ c["out"]["format"] ],
+			[ c["out"]["format"], c["out"]["dataWindow"] ],
 		)
 
 		self.assertEqual(
