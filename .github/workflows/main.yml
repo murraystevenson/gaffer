@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - '*_maintenance'
+      - 'hashCacheCheckCI'
   pull_request:
     branches:
       - '*'
