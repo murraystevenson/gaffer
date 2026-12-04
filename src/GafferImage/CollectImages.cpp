@@ -280,6 +280,11 @@ void CollectImages::affects( const Gaffer::Plug *input, AffectedPlugsContainer &
 			outputs.push_back( outPlug()->sampleOffsetsPlug() );
 		}
 
+		if( input == imagePlug->viewNamesPlug() )
+		{
+			outputs.push_back( outPlug()->viewNamesPlug() );
+		}
+
 		if( input == imagePlug->deepPlug() )
 		{
 			outputs.push_back( outPlug()->deepPlug() );
@@ -293,6 +298,7 @@ void CollectImages::affects( const Gaffer::Plug *input, AffectedPlugsContainer &
 		outputs.push_back( outPlug()->formatPlug() );
 		outputs.push_back( outPlug()->metadataPlug() );
 		outputs.push_back( outPlug()->sampleOffsetsPlug() );
+		outputs.push_back( outPlug()->viewNamesPlug() );
 		outputs.push_back( outPlug()->deepPlug() );
 	}
 	else if( input == mergeMetadataPlug() )
