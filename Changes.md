@@ -65,6 +65,7 @@ API
 - Metadata : `compatibility:childAlias` metadata can now refer to descendants, to account for children moving to a container within the original parent.
 - Widget : Deprecated `_postConstructor()` method - override `_constructionFinished()` instead.
 - BackgroundTask : Added `dependencies` constructor argument.
+- ParallelAlgo : Added `dependencies` argument to `callOnBackgroundThread()`.
 
 Breaking Changes
 ----------------
