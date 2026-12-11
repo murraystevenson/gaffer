@@ -34,7 +34,8 @@
 #
 ##########################################################################
 
-import os
+import inspect
+import threading
 import time
 
 import imath
@@ -496,3 +497,45 @@ class SceneViewTest( GafferUITest.TestCase ) :
 		backgroundTask = Gaffer.BackgroundTask( script["fileName"], task )
 		GafferSceneUI.SceneView( script )
 		backgroundTask.cancelAndWait()
+
+	def testDrawingModeEditCancelsBackgroundUpdate( self ) :
+
+		script = Gaffer.ScriptNode()
+		script["sphere"] = GafferScene.Sphere()
+
+		SceneViewTest.expressionStartedEvent = threading.Event()
+
+		script["expression"] = Gaffer.Expression()
+		script["expression"].setExpression( inspect.cleandoc(
+			"""
+			import GafferSceneUITest
+			GafferSceneUITest.SceneViewTest.expressionStartedEvent.set()
+			while True :
+				IECore.Canceller.check( context.canceller() )
+			parent["sphere"]["radius"] = 2
+			"""
+		) )
+
+		with GafferUI.Window() as window :
+			viewer = GafferUI.Viewer( script )
+
+		window.setVisible( True )
+		viewer.setNodeSet( Gaffer.StandardSet( [ script["sphere"] ] ) )
+
+		def waitForExpressionStart() :
+
+			timeout = time.time() + 10
+			while not SceneViewTest.expressionStartedEvent.is_set() and time.time() < timeout :
+				self.waitForIdle( 10 )
+
+			self.assertTrue( SceneViewTest.expressionStartedEvent.is_set() )
+			SceneViewTest.expressionStartedEvent.clear()
+
+		waitForExpressionStart()
+
+		# The `drawingMode` plugs don't affect the scene, so this edit doesn't
+		# cancel the background update directly. But it does modify the renderer,
+		# so the SceneGadget must still cancel the update.
+		view = viewer.view()
+		view["drawingMode"]["wireframe"].setValue( not view["drawingMode"]["wireframe"].getValue() )
+		waitForExpressionStart()
