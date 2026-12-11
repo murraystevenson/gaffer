@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - '*_maintenance'
+      - 'deps12a5'
   pull_request:
     branches:
       - '*'
